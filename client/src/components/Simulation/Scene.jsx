@@ -1,22 +1,89 @@
-import { OrbitControls, Grid, Sky, Stars } from '@react-three/drei'
+// Scene.jsx
+import React, { Suspense } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { OrbitControls, Stars, PerspectiveCamera } from '@react-three/drei';
+import RobotModel from './RobotModel';
+import Environment from './Environment';
+import LidarViz from '../Sensors/LidarViz';
+import PathVisualizer from '../PathPlanning/PathVisualizer';
 
-export default function Scene({ children }) {
+const Scene = ({
+  robotPosition = [0, 0, 0],
+  robotRotation = 0,
+  lidarData = [],
+  pathData = [],
+  sensorData = {},
+}) => {
   return (
-    <>
-      <ambientLight intensity={0.4} color="#b0c4de" />
-      <directionalLight position={[15, 20, 10]} intensity={1.2} castShadow
-        shadow-mapSize-width={2048} shadow-mapSize-height={2048}
-        shadow-camera-far={50} shadow-camera-left={-20} shadow-camera-right={20}
-        shadow-camera-top={20} shadow-camera-bottom={-20} />
-      <pointLight position={[-10, 10, -10]} intensity={0.3} color="#ffd700" />
-      <Sky distance={450000} sunPosition={[100, 50, 100]} inclination={0.6} azimuth={0.25} />
-      <Stars radius={100} depth={50} count={1000} factor={4} fade speed={1} />
-      <Grid args={[30, 30]} cellSize={1} cellThickness={0.5} cellColor="#1a3a5c"
-        sectionSize={5} sectionThickness={1} sectionColor="#2d6a9f"
-        fadeDistance={40} infiniteGrid={true} />
-      <OrbitControls maxPolarAngle={Math.PI / 2.05} minPolarAngle={0.1}
-        minDistance={3} maxDistance={35} enableDamping dampingFactor={0.05} />
-      {children}
-    </>
-  )
-}
+    <div style={{ width: '100%', height: '100%', background: '#0a0a0a' }}>
+      <Canvas shadows>
+        {/* === CAMERA === */}
+        <PerspectiveCamera makeDefault position={[8, 8, 8]} fov={50} />
+        <OrbitControls
+          enableDamping
+          dampingFactor={0.1}
+          maxPolarAngle={Math.PI / 2.1}
+          minDistance={3}
+          maxDistance={25}
+        />
+
+        {/* === LIGHTING === */}
+        {/* Ambient light (base brightness) */}
+        <ambientLight intensity={0.3} color="#b0c4de" />
+
+        {/* Main directional light (sun-like) with shadows */}
+        <directionalLight
+          position={[10, 15, 10]}
+          intensity={1.2}
+          castShadow
+          shadow-mapSize-width={2048}
+          shadow-mapSize-height={2048}
+          shadow-camera-far={50}
+          shadow-camera-left={-15}
+          shadow-camera-right={15}
+          shadow-camera-top={15}
+          shadow-camera-bottom={-15}
+        />
+
+        {/* Fill light (softer, from opposite side) */}
+        <directionalLight position={[-5, 8, -5]} intensity={0.4} color="#4a90d9" />
+
+        {/* Point light near robot for dramatic effect */}
+        <pointLight
+          position={[robotPosition[0], 3, robotPosition[2]]}
+          intensity={0.5}
+          color="#1abc9c"
+          distance={8}
+        />
+
+        {/* === FOG (depth effect) === */}
+        <fog attach="fog" args={['#0a0a0a', 15, 35]} />
+
+        {/* === STARS (background) === */}
+        <Stars radius={50} depth={50} count={2000} factor={4} fade speed={1} />
+
+        {/* === SCENE CONTENT === */}
+        <Suspense fallback={null}>
+          <Environment />
+          <RobotModel
+            position={robotPosition}
+            rotation={robotRotation}
+            sensorData={sensorData}
+          />
+          {lidarData.length > 0 && (
+            <LidarViz
+              robotPosition={robotPosition}
+              robotRotation={robotRotation}
+              lidarData={lidarData}
+            />
+          )}
+          {pathData.length > 0 && (
+            <PathVisualizer pathData={pathData} />
+          )}
+        </Suspense>
+      </Canvas>
+    </div>
+  );
+};
+
+export default Scene;

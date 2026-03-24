@@ -1,110 +1,96 @@
-import { useRef, useMemo } from 'react'
-import { useFrame } from '@react-three/fiber'
-import * as THREE from 'three'
+// RobotModel.jsx
+import React, { useRef, useEffect } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 
-export default function RobotModel({ position, rotation, speed, isMoving }) {
-  position = position || { x: 0, y: 0.5, z: 0 }
-  rotation = rotation || { y: 0 }
-  speed = speed || 0
-  isMoving = isMoving || false
+const RobotModel = ({ position = [0, 0, 0], rotation = 0, sensorData }) => {
+  const robotRef = useRef();
 
-  var robotRef = useRef()
-  var wheels = [useRef(), useRef(), useRef(), useRef()]
-  var lidarRef = useRef()
-  var targetPos = useMemo(function () { return new THREE.Vector3() }, [])
-
-  useFrame(function (state, delta) {
-    if (!robotRef.current) return
-    targetPos.set(position.x, 0.45, position.z)
-    robotRef.current.position.lerp(targetPos, 0.15)
-
-    var diff = rotation.y - robotRef.current.rotation.y
-    if (diff > Math.PI) diff -= 2 * Math.PI
-    if (diff < -Math.PI) diff += 2 * Math.PI
-    robotRef.current.rotation.y += diff * 0.15
-
-    var wr = speed * delta * 8
-    for (var i = 0; i < wheels.length; i++) {
-      if (wheels[i].current) wheels[i].current.rotation.x += wr
+  // Update robot position and rotation every frame
+  useFrame(() => {
+    if (robotRef.current) {
+      robotRef.current.position.set(position[0], position[1], position[2]);
+      robotRef.current.rotation.y = rotation;
     }
-    if (lidarRef.current) lidarRef.current.rotation.y += delta * 5
-  })
-
-  var wPos = [
-    [-0.7 - 0.06, -0.2, 0.55],
-    [0.7 + 0.06, -0.2, 0.55],
-    [-0.7 - 0.06, -0.2, -0.55],
-    [0.7 + 0.06, -0.2, -0.55]
-  ]
+  });
 
   return (
     <group ref={robotRef}>
-      <mesh castShadow>
-        <boxGeometry args={[1.4, 0.4, 1.8]} />
-        <meshStandardMaterial color="#1565C0" metalness={0.6} roughness={0.3} />
+      {/* === BODY (Main Chassis) === */}
+      <mesh position={[0, 0.35, 0]} castShadow>
+        <boxGeometry args={[1.2, 0.3, 0.8]} />
+        <meshStandardMaterial color="#2c3e50" metalness={0.6} roughness={0.3} />
       </mesh>
 
-      <mesh position={[0, 0.3, -0.15]} castShadow>
-        <boxGeometry args={[0.98, 0.2, 0.9]} />
-        <meshStandardMaterial color="#0D47A1" metalness={0.7} roughness={0.2} />
+      {/* === TOP PLATFORM === */}
+      <mesh position={[0, 0.55, 0]} castShadow>
+        <boxGeometry args={[0.8, 0.1, 0.6]} />
+        <meshStandardMaterial color="#34495e" metalness={0.5} roughness={0.4} />
       </mesh>
 
-      <mesh position={[0, -0.05, 0.95]} castShadow>
-        <boxGeometry args={[1.47, 0.24, 0.1]} />
-        <meshStandardMaterial color="#263238" />
+      {/* === LIDAR DOME (on top) === */}
+      <mesh position={[0, 0.7, 0]} castShadow>
+        <cylinderGeometry args={[0.15, 0.15, 0.15, 16]} />
+        <meshStandardMaterial color="#1abc9c" metalness={0.8} roughness={0.2} />
+      </mesh>
+      {/* Lidar spinning indicator */}
+      <mesh position={[0, 0.8, 0]}>
+        <sphereGeometry args={[0.05, 8, 8]} />
+        <meshStandardMaterial color="#00ff88" emissive="#00ff88" emissiveIntensity={0.5} />
       </mesh>
 
-      <mesh position={[0, 0.21, 0.8]} rotation={[-Math.PI / 2, 0, 0]}>
-        <coneGeometry args={[0.12, 0.3, 3]} />
-        <meshStandardMaterial color="#4CAF50" emissive="#4CAF50" emissiveIntensity={0.8} />
+      {/* === FRONT INDICATOR (so we know which way robot faces) === */}
+      <mesh position={[0.6, 0.35, 0]}>
+        <coneGeometry args={[0.08, 0.2, 8]} />
+        <meshStandardMaterial color="#e74c3c" emissive="#e74c3c" emissiveIntensity={0.3} />
       </mesh>
 
-      <group position={[0, 0.5, 0]}>
-        <mesh>
-          <cylinderGeometry args={[0.18, 0.2, 0.1, 16]} />
-          <meshStandardMaterial color="#333" metalness={0.8} />
-        </mesh>
-        <mesh ref={lidarRef} position={[0, 0.12, 0]}>
-          <cylinderGeometry args={[0.12, 0.15, 0.15, 16]} />
-          <meshStandardMaterial color="#FF5722" emissive="#FF5722" emissiveIntensity={isMoving ? 0.6 : 0.2} />
-        </mesh>
-      </group>
-
-      <mesh position={[0, 0.32, 0.6]}>
-        <boxGeometry args={[0.2, 0.15, 0.15]} />
-        <meshStandardMaterial color="#212121" />
+      {/* === LEFT FRONT WHEEL === */}
+      <mesh position={[0.35, 0.12, 0.45]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.12, 0.12, 0.08, 16]} />
+        <meshStandardMaterial color="#1a1a1a" roughness={0.9} />
       </mesh>
 
-      <mesh position={[0.6, 0.21, 0.8]}>
-        <sphereGeometry args={[0.04, 8, 8]} />
-        <meshStandardMaterial color={isMoving ? '#4CAF50' : '#ff9800'} emissive={isMoving ? '#4CAF50' : '#ff9800'} emissiveIntensity={1} />
+      {/* === RIGHT FRONT WHEEL === */}
+      <mesh position={[0.35, 0.12, -0.45]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.12, 0.12, 0.08, 16]} />
+        <meshStandardMaterial color="#1a1a1a" roughness={0.9} />
       </mesh>
 
-      <group position={[-0.4, 0.3, -0.5]}>
-        <mesh>
-          <cylinderGeometry args={[0.02, 0.02, 0.5, 8]} />
-          <meshStandardMaterial color="#666" metalness={0.9} />
-        </mesh>
-        <mesh position={[0, 0.28, 0]}>
-          <sphereGeometry args={[0.04, 8, 8]} />
-          <meshStandardMaterial color="#f44336" emissive="#f44336" emissiveIntensity={0.8} />
-        </mesh>
-      </group>
+      {/* === LEFT REAR WHEEL === */}
+      <mesh position={[-0.35, 0.12, 0.45]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.12, 0.12, 0.08, 16]} />
+        <meshStandardMaterial color="#1a1a1a" roughness={0.9} />
+      </mesh>
 
-      {wPos.map(function (p, i) {
-        return (
-          <group key={i} position={p}>
-            <mesh ref={wheels[i]} rotation={[0, 0, Math.PI / 2]} castShadow>
-              <cylinderGeometry args={[0.25, 0.25, 0.12, 16]} />
-              <meshStandardMaterial color="#1a1a1a" roughness={0.9} />
-            </mesh>
-            <mesh rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.1, 0.1, 0.13, 8]} />
-              <meshStandardMaterial color="#555" metalness={0.8} />
-            </mesh>
-          </group>
-        )
-      })}
+      {/* === RIGHT REAR WHEEL === */}
+      <mesh position={[-0.35, 0.12, -0.45]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.12, 0.12, 0.08, 16]} />
+        <meshStandardMaterial color="#1a1a1a" roughness={0.9} />
+      </mesh>
+
+      {/* === CAMERA/SENSOR (front-mounted) === */}
+      <mesh position={[0.55, 0.5, 0]} castShadow>
+        <boxGeometry args={[0.12, 0.08, 0.15]} />
+        <meshStandardMaterial color="#2c3e50" metalness={0.7} roughness={0.3} />
+      </mesh>
+      {/* Camera lens */}
+      <mesh position={[0.62, 0.5, 0]}>
+        <circleGeometry args={[0.03, 16]} />
+        <meshStandardMaterial color="#3498db" emissive="#3498db" emissiveIntensity={0.4} />
+      </mesh>
+
+      {/* === ANTENNA === */}
+      <mesh position={[-0.3, 0.75, 0.2]}>
+        <cylinderGeometry args={[0.015, 0.015, 0.3, 8]} />
+        <meshStandardMaterial color="#7f8c8d" metalness={0.8} />
+      </mesh>
+      <mesh position={[-0.3, 0.92, 0.2]}>
+        <sphereGeometry args={[0.03, 8, 8]} />
+        <meshStandardMaterial color="#e74c3c" emissive="#e74c3c" emissiveIntensity={0.8} />
+      </mesh>
     </group>
-  )
-}
+  );
+};
+
+export default RobotModel;
