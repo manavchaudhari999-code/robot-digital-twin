@@ -1,61 +1,98 @@
-import { useMemo } from 'react'
-import * as THREE from 'three'
+// LidarViz.jsx
+import React, { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 
-export default function LidarVisualization({ scanData, robotPosition }) {
-  scanData = scanData || []
-  robotPosition = robotPosition || { x: 0, z: 0 }
+const LidarViz = ({ robotPosition = [0, 0, 0], robotRotation = 0, lidarData = [] }) => {
+  const raysRef = useRef();
+  const pointsRef = useRef();
 
-  var pointsGeometry = useMemo(function () {
-    if (scanData.length === 0) return null
-    var pos = []
-    var col = []
-    for (var i = 0; i < scanData.length; i++) {
-      var p = scanData[i]
-      if (p.hit && p.point) {
-        pos.push(p.point.x, 0.5, p.point.z)
-        var r = Math.min(1, p.distance / 10)
-        col.push(r, 1 - r, 0)
+  // Build ray lines from robot to each hit point
+  const { rayPositions, hitPositions, hitColors } = useMemo(() => {
+    const rayPos = [];
+    const hitPos = [];
+    const hitCol = [];
+
+    lidarData.forEach((reading) => {
+      // reading = { angle (radians), distance (meters), hit (boolean) }
+      const worldAngle = reading.angle + robotRotation;
+      const startX = robotPosition[0];
+      const startY = 0.7; // LiDAR height on robot
+      const startZ = robotPosition[2];
+
+      const endX = startX + Math.cos(worldAngle) * reading.distance;
+      const endZ = startZ + Math.sin(worldAngle) * reading.distance;
+      const endY = startY;
+
+      // Ray line: start point → end point (each line needs 2 vertices)
+      rayPos.push(startX, startY, startZ);
+      rayPos.push(endX, endY, endZ);
+
+      // Hit point position
+      if (reading.hit) {
+        hitPos.push(endX, endY, endZ);
+
+        // Color based on distance (close = red, far = green)
+        const maxDist = 8;
+        const ratio = Math.min(reading.distance / maxDist, 1);
+        hitCol.push(1 - ratio, ratio, 0.2); // R, G, B
       }
-    }
-    if (pos.length === 0) return null
-    var g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
-    return g
-  }, [scanData])
+    });
 
-  var raysGeometry = useMemo(function () {
-    if (scanData.length === 0) return null
-    var pos = []
-    for (var i = 0; i < scanData.length; i += 6) {
-      var p = scanData[i]
-      if (p && p.point) {
-        pos.push(robotPosition.x, 0.5, robotPosition.z)
-        pos.push(p.point.x, 0.5, p.point.z)
-      }
-    }
-    if (pos.length === 0) return null
-    var g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    return g
-  }, [scanData, robotPosition])
+    return {
+      rayPositions: new Float32Array(rayPos),
+      hitPositions: new Float32Array(hitPos),
+      hitColors: new Float32Array(hitCol),
+    };
+  }, [lidarData, robotPosition, robotRotation]);
 
-  if (scanData.length === 0) return null
+  // Subtle animation for point glow
+  useFrame(({ clock }) => {
+    if (pointsRef.current) {
+      const material = pointsRef.current.material;
+      material.size = 0.12 + Math.sin(clock.elapsedTime * 3) * 0.02;
+    }
+  });
+
+  if (lidarData.length === 0) return null;
 
   return (
     <group>
-      {pointsGeometry && (
-        <points>
-          <primitive object={pointsGeometry} attach="geometry" />
-          <pointsMaterial size={0.12} vertexColors transparent opacity={0.85} sizeAttenuation />
+      {/* === LIDAR RAY LINES === */}
+      <lineSegments ref={raysRef}>
+        <bufferGeometry>
+          <bufferAttribute
+            attach="attributes-position"
+            array={rayPositions}
+            count={rayPositions.length / 3}
+            itemSize={3}
+          />
+        </bufferGeometry>
+        <lineBasicMaterial color="#00ff88" transparent opacity={0.15} linewidth={1} />
+      </lineSegments>
+
+      {/* === HIT POINTS (colored dots where LiDAR hits obstacles) === */}
+      {hitPositions.length > 0 && (
+        <points ref={pointsRef}>
+          <bufferGeometry>
+            <bufferAttribute
+              attach="attributes-position"
+              array={hitPositions}
+              count={hitPositions.length / 3}
+              itemSize={3}
+            />
+            <bufferAttribute
+              attach="attributes-color"
+              array={hitColors}
+              count={hitColors.length / 3}
+              itemSize={3}
+            />
+          </bufferGeometry>
+          <pointsMaterial size={0.12} vertexColors sizeAttenuation transparent opacity={0.9} />
         </points>
       )}
-      {raysGeometry && (
-        <lineSegments>
-          <primitive object={raysGeometry} attach="geometry" />
-          <lineBasicMaterial color="#00ff41" transparent opacity={0.1} />
-        </lineSegments>
-      )}
     </group>
-  )
-}
+  );
+};
+
+export default LidarViz;

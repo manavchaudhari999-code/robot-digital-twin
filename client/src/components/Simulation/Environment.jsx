@@ -1,50 +1,81 @@
-import { DEFAULT_OBSTACLES } from '../../utils/obstacleData'
+// Environment.jsx
+import React from 'react';
+import obstacleData from '../../utils/obstacleData';
 
-export default function SimEnvironment({ obstacles }) {
-  obstacles = obstacles || DEFAULT_OBSTACLES
+const Obstacle = ({ obstacle }) => {
+  if (obstacle.type === 'cylinder') {
+    return (
+      <mesh position={obstacle.position} castShadow receiveShadow>
+        <cylinderGeometry args={[obstacle.radius, obstacle.radius, obstacle.height, 20]} />
+        <meshStandardMaterial color={obstacle.color} roughness={0.5} metalness={0.2} />
+      </mesh>
+    );
+  }
 
-  var walls = [
-    { pos: [0, 0.75, -14.5], size: [30, 1.5, 0.3] },
-    { pos: [0, 0.75, 14.5], size: [30, 1.5, 0.3] },
-    { pos: [-14.5, 0.75, 0], size: [0.3, 1.5, 30] },
-    { pos: [14.5, 0.75, 0], size: [0.3, 1.5, 30] }
-  ]
+  // Default: box-shaped obstacles and walls
+  return (
+    <mesh position={obstacle.position} castShadow receiveShadow>
+      <boxGeometry args={obstacle.size} />
+      <meshStandardMaterial
+        color={obstacle.color}
+        roughness={0.6}
+        metalness={0.1}
+        transparent={obstacle.type === 'wall'}
+        opacity={obstacle.type === 'wall' ? 0.8 : 1}
+      />
+    </mesh>
+  );
+};
 
+const Environment = () => {
   return (
     <group>
-      <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
-        <planeGeometry args={[30, 30]} />
-        <meshStandardMaterial color="#1a1a2e" roughness={0.8} />
+      {/* === GROUND PLANE === */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
+        <planeGeometry args={[20, 20]} />
+        <meshStandardMaterial color="#1a2332" roughness={0.8} />
       </mesh>
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]}>
-        <ringGeometry args={[0.3, 0.35, 32]} />
-        <meshBasicMaterial color="#1f6feb" transparent opacity={0.5} />
+      {/* === GRID ON THE FLOOR === */}
+      <gridHelper args={[20, 20, '#2a3a4a', '#2a3a4a']} position={[0, 0.01, 0]} />
+
+      {/* === RENDER ALL OBSTACLES === */}
+      {obstacleData.map((obstacle) => (
+        <Obstacle key={obstacle.id} obstacle={obstacle} />
+      ))}
+
+      {/* === GOAL/TARGET MARKER === */}
+      <mesh position={[4, 0.05, 4]}>
+        <ringGeometry args={[0.3, 0.5, 32]} />
+        <meshStandardMaterial
+          color="#00ff88"
+          emissive="#00ff88"
+          emissiveIntensity={0.5}
+          side={2}
+        />
+      </mesh>
+      <mesh position={[4, 0.06, 4]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.15, 32]} />
+        <meshStandardMaterial
+          color="#00ff88"
+          emissive="#00ff88"
+          emissiveIntensity={0.8}
+          side={2}
+        />
       </mesh>
 
-      {walls.map(function (w, i) {
-        return (
-          <mesh key={'w' + i} position={w.pos} castShadow>
-            <boxGeometry args={w.size} />
-            <meshStandardMaterial color="#37474F" transparent opacity={0.6} />
-          </mesh>
-        )
-      })}
-
-      {obstacles.map(function (obs) {
-        return (
-          <group key={obs.id}>
-            <mesh position={obs.position} castShadow>
-              <boxGeometry args={obs.size} />
-              <meshStandardMaterial color={obs.color} roughness={0.6} />
-            </mesh>
-            <mesh position={[obs.position[0], obs.position[1] + obs.size[1] / 2 + 0.01, obs.position[2]]}>
-              <boxGeometry args={[obs.size[0] + 0.05, 0.02, obs.size[2] + 0.05]} />
-              <meshBasicMaterial color={obs.color} transparent opacity={0.4} />
-            </mesh>
-          </group>
-        )
-      })}
+      {/* === START MARKER === */}
+      <mesh position={[-4, 0.05, -4]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.3, 0.5, 32]} />
+        <meshStandardMaterial
+          color="#3498db"
+          emissive="#3498db"
+          emissiveIntensity={0.5}
+          side={2}
+        />
+      </mesh>
     </group>
-  )
-}
+  );
+};
+
+export default Environment;
